@@ -1,40 +1,158 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/app_store.dart';
 import '../theme/app_theme.dart';
 import '../utils/bn.dart';
+import 'location_screen.dart';
+import 'tasbih_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   final void Function(int tabIndex) onNavigateTab;
   const HomeScreen({super.key, required this.onNavigateTab});
 
   @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  Timer? _timer;
+  DateTime _now = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _now = DateTime.now());
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  String _fmtTime(DateTime dt) {
+    final h = dt.hour.toString().padLeft(2, '0');
+    final m = dt.minute.toString().padLeft(2, '0');
+    return bn('$h:$m');
+  }
+
+  String _fmtDuration(Duration d) {
+    final h = d.inHours.toString().padLeft(2, '0');
+    final m = (d.inMinutes % 60).toString().padLeft(2, '0');
+    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
+    return bn('$h:$m:$s');
+  }
+
+  @override
   Widget build(BuildContext context) {
     final store = AppStoreProvider.of(context);
+    final info = store.computePrayers(_now);
     final pct = (store.amalProgress * 100).round();
 
     return ListView(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       children: [
         Row(
           children: [
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('নূর ডেইলি', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                  Text('${store.cityName} • ${store.madhhab}', style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
-                ],
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LocationScreen())),
+                child: Row(
+                  children: [
+                    const Icon(Icons.location_on, color: AppTheme.mint, size: 18),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '${store.cityName} • ${store.madhhab}',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            IconButton(
-              onPressed: () => onNavigateTab(4),
-              icon: const Icon(Icons.settings_outlined, color: AppTheme.mint),
+            TextButton.icon(
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LocationScreen())),
+              icon: const Icon(Icons.edit_location_alt, size: 18, color: AppTheme.mint),
+              label: const Text('পরিবর্তন', style: TextStyle(color: AppTheme.mint)),
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: AppTheme.surface,
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Column(
+            children: [
+              Text(info.currentPrayer.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppTheme.mint)),
+              const SizedBox(height: 4),
+              const Text('শেষ হতে বাকি', style: TextStyle(color: AppTheme.muted, fontSize: 13)),
+              const SizedBox(height: 6),
+              Text(_fmtDuration(info.remainingInCurrent), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 6),
+              Text(
+                'পরবর্তী ওয়াক্ত: ${info.nextPrayer.name} (${_fmtTime(info.nextPrayer.start)} শুরু)',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70, fontSize: 13),
+              ),
+              const Divider(height: 22),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  Text('সূর্যোদয়: ${_fmtTime(info.sunrise)}', style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+                  Text('সূর্যাস্ত: ${_fmtTime(info.sunset)}', style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          decoration: BoxDecoration(
+            color: AppTheme.surface,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Column(
+            children: info.prayers.map((slot) {
+              final isCurrent = slot.name == info.currentPrayer.name;
+              final isNext = slot.name == info.nextPrayer.name;
+              final done = store.waqtDone[slot.name] ?? false;
+
+              return Container(
+                margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: isCurrent ? AppTheme.green.withOpacity(.4) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: ListTile(
+                  leading: Icon(slot.icon, color: isCurrent ? AppTheme.mint : AppTheme.muted),
+                  title: Text(
+                    isNext ? '${slot.name} (পরবর্তী)' : slot.name,
+                    style: TextStyle(fontWeight: isCurrent || isNext ? FontWeight.bold : FontWeight.w500),
+                  ),
+                  subtitle: Text('${_fmtTime(slot.start)} - ${_fmtTime(slot.end)}', style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+                  trailing: IconButton(
+                    onPressed: () => store.toggleWaqt(slot.name),
+                    icon: Icon(
+                      done ? Icons.check_circle : Icons.radio_button_unchecked,
+                      color: done ? AppTheme.mint : AppTheme.muted,
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: AppTheme.green,
             borderRadius: BorderRadius.circular(20),
@@ -42,125 +160,40 @@ class HomeScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('আজকের আমল ট্র্যাক করুন', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 10),
+              Text('আজকের আমল • ${bnInt(store.completedWaqtCount)}/৫ (${bnInt(pct)}%)', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
               LinearProgressIndicator(
                 value: store.amalProgress,
-                minHeight: 9,
+                minHeight: 8,
                 backgroundColor: Colors.white24,
                 color: AppTheme.mint,
               ),
-              const SizedBox(height: 8),
-              Text(
-                '${bnInt(store.completedWaqtCount)} / ৫ ওয়াক্ত • ${bnInt(pct)}% সম্পন্ন',
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: store.waqtDone.entries.map((entry) {
-                  return FilterChip(
-                    label: Text(entry.key),
-                    selected: entry.value,
-                    onSelected: (_) => store.toggleWaqt(entry.key),
-                  );
-                }).toList(),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppTheme.surface,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(store.selectedDhikr, style: const TextStyle(color: AppTheme.mint, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${bnInt(store.tasbihCount)} / ${bnInt(store.tasbihTarget)}',
-                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
+                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TasbihScreen())),
+                      icon: const Icon(Icons.touch_app),
+                      label: Text('তাসবিহ (${bnInt(store.tasbihCount)})'),
                     ),
-                  ],
-                ),
-              ),
-              ElevatedButton.icon(
-                onPressed: store.incrementTasbih,
-                icon: const Icon(Icons.add),
-                label: const Text('তাসবিহ'),
-              ),
-              const SizedBox(width: 8),
-              IconButton(
-                onPressed: store.resetTasbih,
-                icon: const Icon(Icons.refresh),
-                tooltip: 'রিসেট',
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
+                      onPressed: () => widget.onNavigateTab(1),
+                      icon: const Icon(Icons.menu_book),
+                      label: const Text('কুরআন'),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: _quickCard(
-                context,
-                icon: Icons.menu_book,
-                title: 'আল-কুরআন',
-                subtitle: store.lastReadTitle,
-                onTap: () => onNavigateTab(1),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _quickCard(
-                context,
-                icon: Icons.volunteer_activism,
-                title: 'দোয়া ও যিকর',
-                subtitle: '${bnInt(AppStore.duas.length)}টি দোয়া',
-                onTap: () => onNavigateTab(2),
-              ),
-            ),
-          ],
         ),
       ],
-    );
-  }
-
-  Widget _quickCard(
-    BuildContext context, {
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppTheme.surface,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: AppTheme.mint),
-            const SizedBox(height: 10),
-            Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 4),
-            Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
-          ],
-        ),
-      ),
     );
   }
 }
