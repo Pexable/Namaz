@@ -17,6 +17,7 @@ class _LocationScreenState extends State<LocationScreen> {
   late final TextEditingController _lngCtrl;
   late final TextEditingController _labelCtrl;
   bool _initializedFromStore = false;
+  bool _locating = false;
 
   @override
   void initState() {
@@ -118,6 +119,23 @@ class _LocationScreenState extends State<LocationScreen> {
     );
   }
 
+  Future<void> _useGps(AppStore store) async {
+    setState(() => _locating = true);
+    final error = await store.detectLocation();
+    if (!mounted) return;
+    setState(() => _locating = false);
+    if (error == null) {
+      _labelCtrl.text = store.cityName;
+      _latCtrl.text = store.latitude.toStringAsFixed(4);
+      _lngCtrl.text = store.longitude.toStringAsFixed(4);
+      _mapsInputCtrl.text =
+          '${store.latitude.toStringAsFixed(4)}, ${store.longitude.toStringAsFixed(4)}';
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(error ?? 'অবস্থান ও সময়সূচি আপডেট হয়েছে')),
+    );
+  }
+
   String _fmtTime(DateTime dt) {
     final h24 = dt.hour;
     final m = dt.minute.toString().padLeft(2, '0');
@@ -145,6 +163,21 @@ class _LocationScreenState extends State<LocationScreen> {
             const Text(
               'গুগল ম্যাপস থেকে পিনপয়েন্ট স্থানাঙ্ক নিয়ে সেই অনুযায়ী নামাজের সময়সূচি দেখুন',
               style: TextStyle(color: AppTheme.muted),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.green,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              onPressed: _locating ? null : () => _useGps(store),
+              icon: const Icon(Icons.gps_fixed),
+              label: Text(
+                _locating
+                    ? 'অবস্থান খোঁজা হচ্ছে…'
+                    : 'স্বয়ংক্রিয়ভাবে আমার অবস্থান নিন (GPS)',
+              ),
             ),
             const SizedBox(height: 16),
             Container(
@@ -249,12 +282,7 @@ class _LocationScreenState extends State<LocationScreen> {
               selected: {selectedSchool},
               onSelectionChanged: (s) {
                 setState(() => selectedSchool = s.first);
-                store.setLocation(
-                  name: store.cityName,
-                  lat: store.latitude,
-                  lng: store.longitude,
-                  school: selectedSchool,
-                );
+                store.setMadhhab(selectedSchool);
               },
             ),
             const SizedBox(height: 18),

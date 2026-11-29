@@ -147,7 +147,7 @@ class MoreScreen extends StatelessWidget {
               SizedBox(height: 8),
 
               Text(
-                'সরদার মোহাম্মদ ফাহিম হাবিব মোবাশশির',
+                'এস. এম. ফাহিম হাবিব মোবাশশির',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   color: AppTheme.mint,
