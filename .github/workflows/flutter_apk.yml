@@ -26,7 +26,7 @@ jobs:
           cache: true
 
       - name: Ensure Android v2 project files exist
-        run: flutter create --platforms=android --org com.example.salah_time .
+        run: flutter create --platforms=android --org com.example --project-name salah_time .
 
       - name: Install dependencies
         run: flutter pub get
