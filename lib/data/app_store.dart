@@ -51,6 +51,7 @@ class SurahItem {
   });
 }
 
+
 class DuaItem {
   final String id;
   final String category;
