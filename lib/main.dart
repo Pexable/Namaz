@@ -22,7 +22,7 @@ class SalahTimeApp extends StatelessWidget {
         title: 'SalahTime',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.darkTheme,
-        home: const HomeShell(),
+        home: const MainShell(),
       ),
     );
   }
