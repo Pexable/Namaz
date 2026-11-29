@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'data/app_store.dart';
-import 'screens/home_shell.dart';
+import 'screens/main_shell.dart';
 import 'theme/app_theme.dart';
 
 void main() async {
