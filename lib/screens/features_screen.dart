@@ -1,129 +1,255 @@
 import 'package:flutter/material.dart';
+import '../data/app_store.dart';
 import '../theme/app_theme.dart';
-import '../widgets/section_title.dart';
+import '../utils/bn.dart';
 
 class FeaturesScreen extends StatelessWidget {
   const FeaturesScreen({super.key});
 
-  static const groups = {
-    'প্রয়োজনীয় ইলম': [
-      ('কুরআন', Icons.menu_book),
-      ('আসমাউল হুসনা', Icons.auto_awesome),
-      ('হাদিস', Icons.format_quote),
-      ('দুআ', Icons.volunteer_activism),
-      ('রুকইয়াহ', Icons.spa),
-      ('নির্বাচিত প্রবন্ধ', Icons.article),
-    ],
-    'টুলস': [
-      ('কিবলা কম্পাস', Icons.explore),
-      ('ডিজিটাল তাসবিহ', Icons.touch_app),
-      ('যাকাত ক্যালকুলেটর', Icons.calculate),
-      ('কাছাকাছি মসজিদ', Icons.mosque),
-    ],
-    'রিমাইন্ডার': [
-      ('দুরুদ রিমাইন্ডার', Icons.notifications),
-      ('ইস্তিগফার', Icons.notifications_active),
-      ('দৈনিক নোটিফিকেশন', Icons.alarm),
-      ('মিসড নোটিফিকেশন', Icons.history),
-    ],
-    'ব্লগ পোস্ট': [
-      ('কুরআনের শিক্ষা', Icons.lightbulb),
-      ('রমযানের খাদ্যাভ্যাস', Icons.restaurant),
-      ('আর্টিকেল', Icons.article_outlined),
-      ('মাসনুন আমল', Icons.check_circle),
-      ('মাসআলা', Icons.menu_book),
-      ('প্রচলিত ভুল', Icons.info_outline),
-    ],
-  };
+  void _openTasbihModal(BuildContext context, AppStore store) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppTheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('ডিজিটাল তাসবিহ', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 10),
+              DropdownButton<String>(
+                value: store.selectedDhikr,
+                isExpanded: true,
+                items: store.dhikrOptions
+                    .map((d) => DropdownMenuItem(value: d, child: Text(d)))
+                    .toList(),
+                onChanged: (val) {
+                  if (val != null) {
+                    store.setDhikr(val);
+                    setModalState(() {});
+                  }
+                },
+              ),
+              const SizedBox(height: 12),
+              Text(
+                '${bnInt(store.tasbihCount)} / ${bnInt(store.tasbihTarget)}',
+                style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: AppTheme.mint),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [33, 99, 100].map((target) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: ChoiceChip(
+                      label: Text(bnInt(target)),
+                      selected: store.tasbihTarget == target,
+                      onSelected: (_) {
+                        store.setTasbihTarget(target);
+                        setModalState(() {});
+                      },
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        store.incrementTasbih();
+                        setModalState(() {});
+                      },
+                      icon: const Icon(Icons.touch_app),
+                      label: const Text('কাউন্ট +১'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  OutlinedButton(
+                    onPressed: () {
+                      store.resetTasbih();
+                      setModalState(() {});
+                    },
+                    child: const Text('রিসেট'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openZakatCalculator(BuildContext context) {
+    final ctrl = TextEditingController();
+    double zakat = 0;
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppTheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('যাকাত ক্যালকুলেটর (২.৫%)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 12),
+              TextField(
+                controller: ctrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'মোট যাকাতযোগ্য সম্পদ (টাকা)', filled: true),
+              ),
+              const SizedBox(height: 12),
+              ElevatedButton(
+                onPressed: () {
+                  final amount = double.tryParse(ctrl.text.trim()) ?? 0;
+                  setModalState(() => zakat = amount * 0.025);
+                },
+                child: const Text('হিসাব করুন'),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'প্রদেয় যাকাত: ৳${bn(zakat.toStringAsFixed(2))}',
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppTheme.mint),
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
-  Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-          const Text(
-            'ফিচার্স',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+  Widget build(BuildContext context) {
+    final store = AppStoreProvider.of(context);
+    final pct = (store.amalProgress * 100).round();
+
+    return ListView(
+      padding: const EdgeInsets.all(18),
+      children: [
+        const Text('ফিচার্স', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: AppTheme.green,
+            borderRadius: BorderRadius.circular(20),
           ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: const Color(0xFF205B43),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'আজকের আমল ট্র্যাক করুন',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-                ),
-                SizedBox(height: 12),
-                LinearProgressIndicator(
-                  value: .6,
-                  minHeight: 9,
-                  backgroundColor: Colors.white24,
-                  color: AppTheme.mint,
-                ),
-                SizedBox(height: 8),
-                Text('৩ / ৫ ওয়াক্ত • ৬০% সম্পন্ন'),
-              ],
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('আজকের আমল ট্র্যাক করুন', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 10),
+              LinearProgressIndicator(
+                value: store.amalProgress,
+                minHeight: 9,
+                backgroundColor: Colors.white24,
+                color: AppTheme.mint,
+              ),
+              const SizedBox(height: 8),
+              Text('${bnInt(store.completedWaqtCount)} / ৫ ওয়াক্ত • ${bnInt(pct)}% সম্পন্ন'),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                children: store.waqtDone.entries
+                    .map((e) => FilterChip(
+                          label: Text(e.key),
+                          selected: e.value,
+                          onSelected: (_) => store.toggleWaqt(e.key),
+                        ))
+                    .toList(),
+              ),
+            ],
           ),
-          ...groups.entries.map(
-            (g) => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SectionTitle(g.key),
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: g.value.length,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    childAspectRatio: .98,
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 10,
-                  ),
-                  itemBuilder: (context, i) {
-                    final item = g.value[i];
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('${item.$1} ফিচারটি পরবর্তী সংস্করণে আসছে।'),
-                        ),
-                      ),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: AppTheme.surface,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(item.$2, color: AppTheme.mint, size: 27),
-                            const SizedBox(height: 9),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 3),
-                              child: Text(
-                                item.$1,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ],
+        ),
+        const SizedBox(height: 18),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          childAspectRatio: 1.25,
+          children: [
+            _tile(
+              icon: Icons.touch_app,
+              title: 'ডিজিটাল তাসবিহ',
+              subtitle: '${bnInt(store.tasbihCount)} কাউন্ট',
+              onTap: () => _openTasbihModal(context, store),
             ),
-          ),
-        ],
-      );
+            _tile(
+              icon: Icons.calculate,
+              title: 'যাকাত ক্যালকুলেটর',
+              subtitle: '২.৫% হিসাব',
+              onTap: () => _openZakatCalculator(context),
+            ),
+            _tile(
+              icon: Icons.notifications_active,
+              title: 'দুরুদ রিমাইন্ডার',
+              subtitle: store.duroodReminder ? 'চালু আছে' : 'বন্ধ আছে',
+              onTap: () {
+                store.toggleSetting('durood');
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(store.duroodReminder ? 'দুরুদ রিমাইন্ডার চালু করা হয়েছে' : 'দুরুদ রিমাইন্ডার বন্ধ করা হয়েছে')),
+                );
+              },
+            ),
+            _tile(
+              icon: Icons.history,
+              title: 'ইস্তিগফার রিমাইন্ডার',
+              subtitle: store.istighfarReminder ? 'চালু আছে' : 'বন্ধ আছে',
+              onTap: () {
+                store.toggleSetting('istighfar');
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(store.istighfarReminder ? 'ইস্তিগফার রিমাইন্ডার চালু করা হয়েছে' : 'ইস্তিগফার রিমাইন্ডার বন্ধ করা হয়েছে')),
+                );
+              },
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _tile({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppTheme.surface,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: AppTheme.mint, size: 30),
+            const SizedBox(height: 8),
+            Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            Text(subtitle, style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+          ],
+        ),
+      ),
+    );
+  }
 }
