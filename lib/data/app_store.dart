@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 
 class PrayerSlot {
   final String name;
@@ -159,6 +160,7 @@ class AppStore extends ChangeNotifier {
   double latitude = 23.1634;
   double longitude = 89.2182;
   String madhhab = 'হানাফী';
+  bool autoLocation = true;
 
   final Map<String, bool> waqtDone = {
     'ফজর': false,
@@ -205,6 +207,9 @@ class AppStore extends ChangeNotifier {
         longitude = (data['longitude'] as num).toDouble();
       }
       if (data['madhhab'] is String) madhhab = data['madhhab'] as String;
+      if (data['autoLocation'] is bool) {
+        autoLocation = data['autoLocation'] as bool;
+      }
       if (data['selectedDhikrId'] is String) {
         selectedDhikrId = data['selectedDhikrId'] as String;
       }
@@ -256,6 +261,7 @@ class AppStore extends ChangeNotifier {
         'latitude': latitude,
         'longitude': longitude,
         'madhhab': madhhab,
+        'autoLocation': autoLocation,
         'selectedDhikrId': selectedDhikrId,
         'tasbihCount': tasbihCount,
         'tasbihTarget': tasbihTarget,
@@ -281,8 +287,49 @@ class AppStore extends ChangeNotifier {
     latitude = lat;
     longitude = lng;
     madhhab = school;
+    autoLocation = false;
     notifyListeners();
     saveToDisk();
+  }
+
+  void setMadhhab(String school) {
+    madhhab = school;
+    notifyListeners();
+    saveToDisk();
+  }
+
+  /// ফোনের GPS থেকে অবস্থান নেয়। সফল হলে null, না হলে সমস্যার বার্তা ফেরত দেয়।
+  Future<String?> detectLocation() async {
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        return 'ফোনের লোকেশন (GPS) চালু করুন';
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied) {
+        return 'লোকেশন অনুমতি দেওয়া হয়নি';
+      }
+      if (permission == LocationPermission.deniedForever) {
+        return 'ফোনের Settings থেকে অ্যাপটিকে লোকেশন অনুমতি দিন';
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 20),
+        ),
+      );
+      latitude = position.latitude;
+      longitude = position.longitude;
+      cityName = 'আমার বর্তমান অবস্থান';
+      autoLocation = true;
+      notifyListeners();
+      await saveToDisk();
+      return null;
+    } catch (_) {
+      return 'অবস্থান পাওয়া যায়নি, খোলা জায়গায় আবার চেষ্টা করুন';
+    }
   }
 
   void toggleWaqt(String name) {
@@ -360,28 +407,43 @@ class AppStore extends ChangeNotifier {
     PrayerSlot nextPrayer,
     Duration remainingInCurrent,
   }) computePrayers(DateTime now) {
-    final dayOfYear = now.difference(DateTime(now.year, 1, 1)).inDays + 1;
-    final lonOffsetMinutes = (90.0 - longitude) * 4.0;
-    final seasonalShiftMinutes =
-        12.0 * math.sin(2 * math.pi * (dayOfYear - 80) / 365.0);
-    final dayLengthFactor = math.cos(latitude * math.pi / 180.0);
+    // সূর্যের অবস্থান থেকে হিসাব (করাচি পদ্ধতি: ফজর ১৮°, ইশা ১৮°)
+    const rad = math.pi / 180.0;
+    final d = DateTime.utc(now.year, now.month, now.day, 12)
+                .difference(DateTime.utc(2000, 1, 1, 12))
+                .inDays -
+            longitude / 360.0;
+    final g = (357.529 + 0.98560028 * d) * rad;
+    final q = (280.459 + 0.98564736 * d) % 360.0;
+    final l = (q + 1.915 * math.sin(g) + 0.020 * math.sin(2 * g)) * rad;
+    final e = (23.439 - 0.00000036 * d) * rad;
+    final ra =
+        math.atan2(math.cos(e) * math.sin(l), math.cos(l)) / rad / 15.0;
+    final eqTime = ((q / 15.0 - ra + 12.0) % 24.0) - 12.0;
+    final decl = math.asin(math.sin(e) * math.sin(l));
+    final lat = latitude * rad;
+    final zone = now.timeZoneOffset.inMinutes / 60.0;
+    final noon = 12.0 + zone - longitude / 15.0 - eqTime;
 
-    DateTime atMinutes(double totalMinutesFromMidnight) {
-      final adjusted = totalMinutesFromMidnight + lonOffsetMinutes;
-      final h = (adjusted ~/ 60).clamp(0, 23);
-      final m = (adjusted.round() % 60).abs().clamp(0, 59);
-      return DateTime(now.year, now.month, now.day, h, m);
+    double hourAngle(double altitude) {
+      final x = (math.sin(altitude) - math.sin(lat) * math.sin(decl)) /
+          (math.cos(lat) * math.cos(decl));
+      return math.acos(x.clamp(-1.0, 1.0)) / rad / 15.0;
     }
 
-    final fajrStart = atMinutes(5 * 60 + 5 + seasonalShiftMinutes * 0.6);
-    final sunrise = atMinutes(6 * 60 + 25 + seasonalShiftMinutes * 0.7);
-    final dhuhrStart = atMinutes(11 * 60 + 55 + seasonalShiftMinutes * 0.4);
-    final asrMultiplier = madhhab == 'হানাফী' ? 1.0 : 0.78;
-    final asrStart = atMinutes(
-      15 * 60 + 40 * asrMultiplier + seasonalShiftMinutes * 0.5 * dayLengthFactor,
-    );
-    final maghribStart = atMinutes(17 * 60 + 16 + seasonalShiftMinutes * 0.7);
-    final ishaStart = atMinutes(18 * 60 + 36 + seasonalShiftMinutes * 0.6);
+    DateTime atHour(double hour) => DateTime(now.year, now.month, now.day)
+        .add(Duration(minutes: (hour * 60).round()));
+
+    final asrFactor = madhhab == 'হানাফী' ? 2.0 : 1.0;
+    final asrAltitude =
+        math.atan(1.0 / (asrFactor + math.tan((lat - decl).abs())));
+
+    final fajrStart = atHour(noon - hourAngle(-18 * rad));
+    final sunrise = atHour(noon - hourAngle(-0.833 * rad));
+    final dhuhrStart = atHour(noon);
+    final asrStart = atHour(noon + hourAngle(asrAltitude));
+    final maghribStart = atHour(noon + hourAngle(-0.833 * rad));
+    final ishaStart = atHour(noon + hourAngle(-18 * rad));
 
     final prayers = [
       PrayerSlot(
