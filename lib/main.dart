@@ -8,6 +8,9 @@ void main() async {
   final store = AppStore();
   await store.loadFromDisk();
   runApp(SalahTimeApp(store: store));
+  if (store.autoLocation) {
+    store.detectLocation();
+  }
 }
 
 class SalahTimeApp extends StatelessWidget {
