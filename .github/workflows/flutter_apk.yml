@@ -28,6 +28,35 @@ jobs:
       - name: Ensure Android v2 project files exist
         run: flutter create --platforms=android --org com.example --project-name salah_time .
 
+      - name: Download full Quran text
+        run: |
+          git init -q /tmp/quran-json
+          cd /tmp/quran-json
+          git fetch -q --depth 1 https://github.com/risan/quran-json 6523a9ad3b73bb7e8cb3a9cdf0ea774b8bab3123
+          git checkout -q FETCH_HEAD
+          cd "$GITHUB_WORKSPACE"
+          python3 - <<'EOF'
+          import json
+          src = "/tmp/quran-json/data/"
+          arabic = json.load(open(src + "tanzil/uthmani.json", encoding="utf-8"))
+          bangla = json.load(open(src + "quranenc/bengali_rwwad.json", encoding="utf-8"))
+          total = 0
+          for n in range(1, 115):
+              a, b = arabic[str(n)], bangla[str(n)]
+              assert [v["verse"] for v in a] == [v["verse"] for v in b], n
+              verses = [
+                  {"ayah": x["verse"], "arabic": x["text"], "bangla": y["text"],
+                   "footnote": y.get("footnotes") or ""}
+                  for x, y in zip(a, b)
+              ]
+              name = "surah_%03d.json" % n
+              with open("assets/surahs/" + name, "w", encoding="utf-8") as f:
+                  json.dump({"surah_number": n, "file": name, "verses": verses}, f, ensure_ascii=False)
+              total += len(verses)
+          assert total == 6236, total
+          print("Quran verses written:", total)
+          EOF
+
       - name: Install dependencies
         run: flutter pub get
 
