@@ -34,7 +34,8 @@ class _QuranScreenState extends State<QuranScreen> {
           s.arabic.contains(q) ||
           bnInt(s.number).contains(q) ||
           s.number.toString().contains(q);
-      final matchesBookmark = !onlyBookmarks || store.bookmarkedSurahs.contains(s.number);
+      final matchesBookmark =
+          !onlyBookmarks || store.bookmarkedSurahs.contains(s.number);
       return matchesText && matchesBookmark;
     }).toList();
 
@@ -128,9 +129,8 @@ class _QuranScreenState extends State<QuranScreen> {
           else
             ...filtered.map((s) {
               final isBookmarked = store.bookmarkedSurahs.contains(s.number);
-              final firstVerseBn = s.sampleVerses.isNotEmpty
-                  ? (s.sampleVerses.first['bn'] ?? '')
-                  : '';
+              final firstVerseBn =
+                  s.sampleVerses.isNotEmpty ? s.sampleVerses.first.bn : '';
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 8),
@@ -143,7 +143,9 @@ class _QuranScreenState extends State<QuranScreen> {
                     store.setLastRead('${s.banglaName} • আয়াত ১', firstVerseBn);
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => SurahReaderScreen(surah: s)),
+                      MaterialPageRoute(
+                        builder: (_) => SurahReaderScreen(surah: s),
+                      ),
                     );
                   },
                   leading: CircleAvatar(
