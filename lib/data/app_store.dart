@@ -391,7 +391,7 @@ class AppStore extends ChangeNotifier {
         icon: Icons.wb_twilight,
       ),
       PrayerSlot(
-        name: 'যুহর',
+        name: 'যোহর',
         start: dhuhrStart,
         end: asrStart,
         icon: Icons.wb_sunny,
