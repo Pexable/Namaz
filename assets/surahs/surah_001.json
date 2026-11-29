@@ -1,21 +1,11 @@
-import json
-import os
-
-os.makedirs("assets/surahs", exist_ok=True)
-
-for i in range(1, 115):
-    data = {
-        "surah_number": i,
-        "file": f"surah_{i:03d}.json",
-        "verses": [
-            {
-                "ayah": 1,
-                "arabic": "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
-                "bangla": "পরম করুণাময় অসীম দয়ালু আল্লাহর নামে।"
-            }
-        ]
+{
+  "surah_number": 1,
+  "file": "surah_001.json",
+  "verses": [
+    {
+      "ayah": 1,
+      "arabic": "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+      "bangla": "পরম করুণাময় অসীম দয়ালু আল্লাহর নামে।"
     }
-    with open(f"assets/surahs/surah_{i:03d}.json", "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-
-print("114টি সূরার JSON ফাইল তৈরি সম্পন্ন হয়েছে।")
+  ]
+}
