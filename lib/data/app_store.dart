@@ -88,7 +88,88 @@ class CityPreset {
   const CityPreset(this.name, this.lat, this.lng);
 }
 
+class AmalItem {
+  final String id;
+  final String title;
+  final int target;
+  final IconData icon;
+
+  const AmalItem(this.id, this.title, this.target, this.icon);
+}
+
 class AppStore extends ChangeNotifier {
+  static const List<AmalItem> amalItems = [
+    AmalItem('quran', 'কুরআন', 5, Icons.menu_book),
+    AmalItem('hadith', 'হাদিস', 1, Icons.auto_stories),
+    AmalItem('durood', 'দরুদ', 10, Icons.favorite_outline),
+    AmalItem('istighfar', 'ইস্তিগফার', 100, Icons.eco_outlined),
+    AmalItem('zikr', 'যিকির', 33, Icons.wb_sunny_outlined),
+  ];
+
+  final Map<String, int> amalCounts = {};
+  final Map<String, int> history = {};
+  String amalDate = dayKey(DateTime.now());
+  int shareCount = 0;
+  int hijriOffset = 0;
+
+  static String dayKey(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  int amalCount(AmalItem item) => amalCounts[item.id] ?? 0;
+
+  bool amalDone(AmalItem item) => amalCount(item) >= item.target;
+
+  int get completedAmalCount => amalItems.where(amalDone).length;
+
+  /// ৫ ওয়াক্ত ও ৫ আমল মিলিয়ে আজকের অগ্রগতি (০ থেকে ১০০)।
+  int get trackerPercent =>
+      (completedWaqtCount + completedAmalCount) * 10;
+
+  /// নতুন দিন শুরু হলে আগের দিনের ফল রেখে গণনা শূন্য করে।
+  void ensureToday() {
+    final today = dayKey(DateTime.now());
+    if (amalDate == today) return;
+    history[amalDate] = trackerPercent;
+    while (history.length > 30) {
+      final keys = history.keys.toList()..sort();
+      history.remove(keys.first);
+    }
+    amalCounts.clear();
+    for (final k in waqtDone.keys.toList()) {
+      waqtDone[k] = false;
+    }
+    amalDate = today;
+    notifyListeners();
+    saveToDisk();
+  }
+
+  void addAmal(AmalItem item, [int step = 1]) {
+    ensureToday();
+    final next = amalCount(item) + step;
+    amalCounts[item.id] = next > item.target ? item.target : next;
+    notifyListeners();
+    saveToDisk();
+  }
+
+  void resetAmal(AmalItem item) {
+    ensureToday();
+    amalCounts[item.id] = 0;
+    notifyListeners();
+    saveToDisk();
+  }
+
+  void addShare() {
+    shareCount++;
+    notifyListeners();
+    saveToDisk();
+  }
+
+  void setHijriOffset(int value) {
+    hijriOffset = value.clamp(-2, 2).toInt();
+    notifyListeners();
+    saveToDisk();
+  }
+
   static const List<CityPreset> cities = [
     CityPreset('যশোর, বাংলাদেশ', 23.1634, 89.2182),
     CityPreset('ঢাকা, বাংলাদেশ', 23.8103, 90.4125),
@@ -250,7 +331,23 @@ class AppStore extends ChangeNotifier {
           ..clear()
           ..addAll((data['bookmarkedDuas'] as List).whereType<String>());
       }
+      if (data['amalDate'] is String) amalDate = data['amalDate'] as String;
+      if (data['amalCounts'] is Map) {
+        (data['amalCounts'] as Map).forEach((k, v) {
+          if (k is String && v is int) amalCounts[k] = v;
+        });
+      }
+      if (data['history'] is Map) {
+        (data['history'] as Map).forEach((k, v) {
+          if (k is String && v is int) history[k] = v;
+        });
+      }
+      if (data['shareCount'] is int) shareCount = data['shareCount'] as int;
+      if (data['hijriOffset'] is int) {
+        hijriOffset = data['hijriOffset'] as int;
+      }
       notifyListeners();
+      ensureToday();
     } catch (_) {}
   }
 
@@ -271,6 +368,11 @@ class AppStore extends ChangeNotifier {
         'duroodReminder': duroodReminder,
         'istighfarReminder': istighfarReminder,
         'waqtDone': waqtDone,
+        'amalDate': amalDate,
+        'amalCounts': amalCounts,
+        'history': history,
+        'shareCount': shareCount,
+        'hijriOffset': hijriOffset,
         'bookmarkedSurahs': bookmarkedSurahs.toList(),
         'bookmarkedDuas': bookmarkedDuas.toList(),
       }));
@@ -333,6 +435,7 @@ class AppStore extends ChangeNotifier {
   }
 
   void toggleWaqt(String name) {
+    ensureToday();
     if (!waqtDone.containsKey(name)) return;
     waqtDone[name] = !(waqtDone[name] ?? false);
     notifyListeners();
@@ -440,7 +543,8 @@ class AppStore extends ChangeNotifier {
 
     final fajrStart = atHour(noon - hourAngle(-18 * rad));
     final sunrise = atHour(noon - hourAngle(-0.833 * rad));
-    final dhuhrStart = atHour(noon);
+    // মধ্যাহ্নের নিষিদ্ধ সময় শেষে যোহর শুরু
+    final dhuhrStart = atHour(noon).add(const Duration(minutes: 4));
     final asrStart = atHour(noon + hourAngle(asrAltitude));
     final maghribStart = atHour(noon + hourAngle(-0.833 * rad));
     final ishaStart = atHour(noon + hourAngle(-18 * rad));
