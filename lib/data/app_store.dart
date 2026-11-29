@@ -51,7 +51,6 @@ class SurahItem {
   });
 }
 
-
 class DuaItem {
   final String id;
   final String category;
@@ -609,8 +608,12 @@ class AppStore extends ChangeNotifier {
           ]
         : [
             {
-              'ar': 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ • $ar',
-              'bn': '$bnName ($meaning) — মোট আয়াত $verses, নাযিলের স্থান: $rev।',
+              'ar': 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ • سُورَةُ $ar',
+              'bn': 'আয়াত ১ ($bnName — $meaning): পরম করুণাময় আল্লাহর নামে শুরু করছি।',
+            },
+            {
+              'ar': 'إِنَّ هَٰذَا الْقُرْآنَ يَهْدِي لِلَّتِي هِيَ أَقْوَمُ',
+              'bn': 'পরিচিতি ($bnName): মোট আয়াত $versesটি, অবতীর্ণ হয়েছে ($rev) — হিদায়াত ও দিকনির্দেশনা।',
             },
           ];
 
