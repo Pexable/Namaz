@@ -212,9 +212,13 @@ class _QuranScreenState extends State<QuranScreen> {
                   style: TextStyle(color: AppTheme.muted, fontSize: 12),
                 ),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('পারা ${bnInt(paraNo)} নির্বাচিত হয়েছে')),
-                ),
+                onTap: () => Navigator.push(
+  context,
+  MaterialPageRoute(
+    builder: (_) => ParaReaderScreen(paraNumber: paraNo),
+  ),
+),
+
               ),
             );
           }),
