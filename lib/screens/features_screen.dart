@@ -2,8 +2,14 @@ import 'package:flutter/material.dart';
 import '../data/app_store.dart';
 import '../theme/app_theme.dart';
 import '../utils/bn.dart';
+import 'alarm_screen.dart';
+import 'ayat_screen.dart';
+import 'calendar_screen.dart';
 import 'location_screen.dart';
+import 'qibla_screen.dart';
 import 'tasbih_screen.dart';
+import 'tracker_screen.dart';
+import 'zakat_screen.dart';
 
 class FeaturesScreen extends StatelessWidget {
   const FeaturesScreen({super.key});
@@ -132,72 +138,6 @@ class FeaturesScreen extends StatelessWidget {
     );
   }
 
-  void _openZakatCalculator(BuildContext context) {
-    final ctrl = TextEditingController();
-    double zakat = 0;
-
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppTheme.surface,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (_) => StatefulBuilder(
-        builder: (ctx, setModalState) => SafeArea(
-          child: Padding(
-            padding: EdgeInsets.only(
-              left: 20,
-              right: 20,
-              top: 20,
-              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'যাকাত ক্যালকুলেটর (২.৫%)',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: ctrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'মোট যাকাতযোগ্য সম্পদ (টাকা)',
-                    filled: true,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.green,
-                    foregroundColor: Colors.white,
-                  ),
-                  onPressed: () {
-                    final amount = double.tryParse(ctrl.text.trim()) ?? 0;
-                    setModalState(() => zakat = amount * 0.025);
-                  },
-                  child: const Text('হিসাব করুন'),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  'প্রদেয় যাকাত: ৳${bn(zakat.toStringAsFixed(2))}',
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.mint,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final store = AppStoreProvider.of(context);
@@ -262,6 +202,60 @@ class FeaturesScreen extends StatelessWidget {
           childAspectRatio: 1.2,
           children: [
             _tile(
+              icon: Icons.track_changes,
+              title: 'আমল ট্র্যাকার',
+              subtitle: 'গত ৭ দিনসহ',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const TrackerScreen()),
+              ),
+            ),
+            _tile(
+              icon: Icons.explore,
+              title: 'ক্বিবলা',
+              subtitle: 'কম্পাস',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const QiblaScreen()),
+              ),
+            ),
+            _tile(
+              icon: Icons.alarm,
+              title: 'অ্যালার্ম',
+              subtitle: 'ওয়াক্ত ও সাহরি',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AlarmScreen()),
+              ),
+            ),
+            _tile(
+              icon: Icons.calendar_month,
+              title: 'ক্যালেন্ডার',
+              subtitle: 'ইংরেজি, বাংলা, হিজরি',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const CalendarScreen()),
+              ),
+            ),
+            _tile(
+              icon: Icons.healing,
+              title: 'রুকইয়াহ',
+              subtitle: 'কুরআনের আয়াত',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AyatListScreen(title: 'রুকইয়াহ', items: ruqyahAyat)),
+              ),
+            ),
+            _tile(
+              icon: Icons.volunteer_activism,
+              title: 'কুরআনের দোয়া',
+              subtitle: 'অর্থসহ',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AyatListScreen(title: 'কুরআনের দোয়া', items: quranDuas)),
+              ),
+            ),
+            _tile(
               icon: Icons.touch_app,
               title: 'ডিজিটাল তাসবিহ',
               subtitle: '${bnInt(store.tasbihCount)} কাউন্ট',
@@ -275,7 +269,10 @@ class FeaturesScreen extends StatelessWidget {
               icon: Icons.calculate,
               title: 'যাকাত ক্যালকুলেটর',
               subtitle: '২.৫% হিসাব',
-              onTap: () => _openZakatCalculator(context),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ZakatScreen()),
+              ),
             ),
             _tile(
               icon: Icons.location_on_outlined,

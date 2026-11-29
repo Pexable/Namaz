@@ -1,10 +1,17 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/app_store.dart';
+import '../data/islamic.dart';
 import '../theme/app_theme.dart';
 import '../utils/bn.dart';
+import 'alarm_screen.dart';
+import 'ayat_screen.dart';
+import 'calendar_screen.dart';
 import 'location_screen.dart';
+import 'qibla_screen.dart';
 import 'tasbih_screen.dart';
+import 'tracker_screen.dart';
+import 'widgets_common.dart';
 
 class HomeScreen extends StatefulWidget {
   final void Function(int tabIndex) onNavigateTab;
@@ -22,7 +29,9 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => _now = DateTime.now());
+      if (!mounted) return;
+      AppStoreProvider.of(context).ensureToday();
+      setState(() => _now = DateTime.now());
     });
   }
 
@@ -32,24 +41,36 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  String _fmtTime(DateTime dt) {
-    final h = dt.hour.toString().padLeft(2, '0');
-    final m = dt.minute.toString().padLeft(2, '0');
-    return bn('$h:$m');
+  void _open(Widget screen) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
   }
 
-  String _fmtDuration(Duration d) {
-    final h = d.inHours.toString().padLeft(2, '0');
-    final m = (d.inMinutes % 60).toString().padLeft(2, '0');
-    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
-    return bn('$h:$m:$s');
-  }
+  Widget _shortcut(Widget icon, String label, VoidCallback onTap) => Expanded(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Column(
+            children: [
+              CircleAvatar(radius: 27, backgroundColor: AppTheme.card, child: icon),
+              const SizedBox(height: 6),
+              Text(label, style: const TextStyle(fontSize: 12)),
+            ],
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
     final store = AppStoreProvider.of(context);
     final info = store.computePrayers(_now);
-    final pct = (store.amalProgress * 100).round();
+    // সূর্যোদয় থেকে যোহর পর্যন্ত কোনো ফরজ ওয়াক্ত চলমান নয়
+    final morningGap =
+        !_now.isBefore(info.sunrise) && _now.isBefore(info.prayers[1].start);
+    final special = _now.weekday == DateTime.friday
+        ? 'আজ শুক্রবার, সূরা আল-কাহফ পড়ার ও বেশি দরুদ পাঠের দিন'
+        : _now.weekday == DateTime.monday || _now.weekday == DateTime.thursday
+            ? 'আজ ${weekdayNames[_now.weekday - 1]}, বান্দার আমল পেশ করার দিন'
+            : 'আজ ${weekdayNames[_now.weekday - 1]}, অল্প হলেও নিয়মিত আমল করুন';
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -83,6 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         const SizedBox(height: 10),
+        ForbiddenWarning(now: _now),
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
@@ -91,14 +113,14 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           child: Column(
             children: [
-              Text(info.currentPrayer.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppTheme.mint)),
+              Text(morningGap ? 'যোহর' : info.currentPrayer.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppTheme.mint)),
               const SizedBox(height: 4),
-              const Text('শেষ হতে বাকি', style: TextStyle(color: AppTheme.muted, fontSize: 13)),
+              Text(morningGap ? 'শুরু হতে বাকি' : 'শেষ হতে বাকি', style: const TextStyle(color: AppTheme.muted, fontSize: 13)),
               const SizedBox(height: 6),
-              Text(_fmtDuration(info.remainingInCurrent), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
+              Text(countdown(info.remainingInCurrent), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
               const SizedBox(height: 6),
               Text(
-                'পরবর্তী ওয়াক্ত: ${info.nextPrayer.name} (${_fmtTime(info.nextPrayer.start)} শুরু)',
+                'পরবর্তী ওয়াক্ত: ${info.nextPrayer.name} (${clock(info.nextPrayer.start)} শুরু)',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white70, fontSize: 13),
               ),
@@ -106,14 +128,65 @@ class _HomeScreenState extends State<HomeScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
-                  Text('সূর্যোদয়: ${_fmtTime(info.sunrise)}', style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
-                  Text('সূর্যাস্ত: ${_fmtTime(info.sunset)}', style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+                  Text('সূর্যোদয়: ${clock(info.sunrise)}', style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+                  Text('সূর্যাস্ত: ${clock(info.sunset)}', style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
                 ],
               ),
             ],
           ),
         ),
         const SizedBox(height: 14),
+        AppCard(
+          child: Column(
+            children: [
+              Text(gregorianText(_now)),
+              Text(banglaText(_now)),
+              Text(hijriText(_now, store.hijriOffset), style: const TextStyle(color: AppTheme.mint)),
+              const Divider(),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextButton.icon(
+                      onPressed: () => _open(const AlarmScreen()),
+                      icon: const Icon(Icons.notifications),
+                      label: const Text('অ্যালার্ম'),
+                    ),
+                  ),
+                  Expanded(
+                    child: TextButton.icon(
+                      onPressed: () => _open(const CalendarScreen()),
+                      icon: const Icon(Icons.calendar_month),
+                      label: const Text('ক্যালেন্ডার'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        AppCard(
+          child: Text(special, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+        ),
+        AmalCard(onStartQuran: () => widget.onNavigateTab(1)),
+        AppCard(
+          title: 'শীর্ষ ফিচার',
+          child: Row(
+            children: [
+              _shortcut(
+                Text('${bnInt(store.trackerPercent)}%', style: const TextStyle(color: Colors.white)),
+                'ট্র্যাকার',
+                () => _open(const TrackerScreen()),
+              ),
+              _shortcut(const Icon(Icons.menu_book, color: AppTheme.mint), 'কুরআন', () => widget.onNavigateTab(1)),
+              _shortcut(const Icon(Icons.explore, color: AppTheme.mint), 'ক্বিবলা', () => _open(const QiblaScreen())),
+              _shortcut(
+                const Icon(Icons.healing, color: AppTheme.mint),
+                'রুকইয়াহ',
+                () => _open(const AyatListScreen(title: 'রুকইয়াহ', items: ruqyahAyat)),
+              ),
+            ],
+          ),
+        ),
         Container(
           decoration: BoxDecoration(
             color: AppTheme.surface,
@@ -121,7 +194,8 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           child: Column(
             children: info.prayers.map((slot) {
-              final isCurrent = slot.name == info.currentPrayer.name;
+              final isCurrent =
+                  !morningGap && slot.name == info.currentPrayer.name;
               final isNext = slot.name == info.nextPrayer.name;
               final done = store.waqtDone[slot.name] ?? false;
 
@@ -137,7 +211,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     isNext ? '${slot.name} (পরবর্তী)' : slot.name,
                     style: TextStyle(fontWeight: isCurrent || isNext ? FontWeight.bold : FontWeight.w500),
                   ),
-                  subtitle: Text('${_fmtTime(slot.start)} - ${_fmtTime(slot.end)}', style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
+                  subtitle: Text('${clock(slot.start)} - ${clock(slot.end)}', style: const TextStyle(color: AppTheme.muted, fontSize: 12)),
                   trailing: IconButton(
                     onPressed: () => store.toggleWaqt(slot.name),
                     icon: Icon(
@@ -151,49 +225,64 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppTheme.green,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('আজকের আমল • ${bnInt(store.completedWaqtCount)}/৫ (${bnInt(pct)}%)', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              LinearProgressIndicator(
-                value: store.amalProgress,
-                minHeight: 8,
-                backgroundColor: Colors.white24,
-                color: AppTheme.mint,
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
-                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TasbihScreen())),
-                      icon: const Icon(Icons.touch_app),
-                      label: Text('তাসবিহ (${bnInt(store.tasbihCount)})'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
-                      onPressed: () => widget.onNavigateTab(1),
-                      icon: const Icon(Icons.menu_book),
-                      label: const Text('কুরআন'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+        ForbiddenTimesCard(now: _now),
+        NaflTimesCard(now: _now),
+        SehriIftarCard(now: _now),
+        TextButton(
+          onPressed: () => _open(const SehriLargeScreen()),
+          child: const Text('বড় করে দেখুন'),
         ),
+        const Text('আজকের কুরআনের দোয়া', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 10),
+        AyatView(ayat: duaOfDay(_now)),
+        TextButton(
+          onPressed: () => _open(const AyatListScreen(title: 'কুরআনের দোয়া', items: quranDuas)),
+          child: const Text('আরও দেখুন'),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => _open(const TasbihScreen()),
+          icon: const Icon(Icons.touch_app),
+          label: Text('তাসবিহ (${bnInt(store.tasbihCount)})'),
+        ),
+        const SizedBox(height: 14),
+        const ShareCard(),
       ],
+    );
+  }
+}
+
+class SehriLargeScreen extends StatefulWidget {
+  const SehriLargeScreen({super.key});
+
+  @override
+  State<SehriLargeScreen> createState() => _SehriLargeScreenState();
+}
+
+class _SehriLargeScreenState extends State<SehriLargeScreen> {
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('সাহরি ও ইফতার')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [SehriIftarCard(now: DateTime.now(), large: true)],
+        ),
+      ),
     );
   }
 }
